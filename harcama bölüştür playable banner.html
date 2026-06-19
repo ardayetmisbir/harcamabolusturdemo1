@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Harcamayı Eşit Bölüştür – Garanti BBVA</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: linear-gradient(160deg, #006B3F 0%, #009B6B 50%, #00A0E0 100%);
+    font-family: 'Arial', sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100vh;
+    overflow: hidden;
+    user-select: none;
+  }
+
+  #logo {
+    position: absolute;
+    top: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    color: white;
+    font-size: 13px;
+    font-weight: bold;
+    letter-spacing: 2px;
+    opacity: 0.9;
+  }
+
+  #title {
+    color: white;
+    font-size: 22px;
+    font-weight: 900;
+    letter-spacing: 1px;
+    text-align: center;
+    margin-bottom: 28px;
+    text-shadow: 0 2px 8px rgba(0,0,0,0.25);
+  }
+
+  #lives-container {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 20px;
+  }
+
+  .life-dot {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: white;
+    box-shadow: 0 0 6px rgba(255,255,255,0.8);
+    transition: background 0.3s, box-shadow 0.3s;
+  }
+
+  .life-dot.used {
+    background: rgba(255,255,255,0.2);
+    box-shadow: none;
+  }
+
+  #game-area {
+    position: relative;
+    width: 320px;
+    height: 180px;
+    cursor: pointer;
+  }
+
+  /* Kağıt */
+  #paper {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 260px;
+    height: 110px;
+    background: white;
+    border-radius: 6px;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.18), 0 2px 8px rgba(0,0,0,0.10);
+    overflow: hidden;
+    transition: transform 0.05s;
+  }
+
+  /* Kağıt çizgileri (not kağıdı efekti) */
+  #paper::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: repeating-linear-gradient(
+      transparent,
+      transparent 17px,
+      #e8f4f8 17px,
+      #e8f4f8 18px
+    );
+  }
+
+  #paper-label {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    font-size: 11px;
+    color: #666;
+    text-align: center;
+    z-index: 2;
+    pointer-events: none;
+  }
+
+  /* Ok - düz çizgi */
+  #arrow-container {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    pointer-events: none;
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  #arrow-line-full {
+    width: 2px;
+    height: 130px;
+    background: #006B3F;
+    border-radius: 2px;
+    box-shadow: 0 0 4px rgba(0,107,63,0.5);
+  }
+
+  /* Kesilmiş parçalar */
+  .paper-piece {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    background: white;
+    border-radius: 4px;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.15);
+    height: 110px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    font-weight: bold;
+    color: #006B3F;
+    transition: transform 0.6s ease, opacity 0.6s ease;
+    overflow: hidden;
+  }
+
+  .paper-piece::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: repeating-linear-gradient(
+      transparent,
+      transparent 17px,
+      #e8f4f8 17px,
+      #e8f4f8 18px
+    );
+  }
+
+  .piece-label {
+    position: relative;
+    z-index: 1;
+    font-size: 11px;
+    color: #006B3F;
+    font-weight: bold;
+  }
+
+  /* Kesme efekti */
+  #cut-flash {
+    position: absolute;
+    top: 0;
+    width: 3px;
+    height: 100%;
+    background: #FF5722;
+    pointer-events: none;
+    opacity: 0;
+    z-index: 20;
+    transition: opacity 0.15s;
+  }
+
+  /* Skor */
+  #score-bar {
+    margin-top: 20px;
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    font-size: 13px;
+    color: rgba(255,255,255,0.85);
+  }
+
+  #best-label {
+    font-weight: bold;
+    color: white;
+  }
+
+  /* Sonuç ekranı */
+  #result-screen {
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    background: rgba(255,255,255,0.12);
+    backdrop-filter: blur(8px);
+    border-radius: 20px;
+    padding: 30px 36px;
+    border: 1.5px solid rgba(255,255,255,0.3);
+  }
+
+  #result-title {
+    font-size: 20px;
+    font-weight: 900;
+    color: white;
+    text-align: center;
+  }
+
+  #result-score {
+    font-size: 36px;
+    font-weight: 900;
+    color: #FFD700;
+    text-shadow: 0 2px 8px rgba(0,0,0,0.2);
+  }
+
+  #result-detail {
+    font-size: 13px;
+    color: rgba(255,255,255,0.85);
+    text-align: center;
+    line-height: 1.6;
+  }
+
+  #result-pieces {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .piece-badge {
+    background: rgba(255,255,255,0.2);
+    border: 1px solid rgba(255,255,255,0.4);
+    border-radius: 8px;
+    padding: 6px 14px;
+    color: white;
+    font-size: 13px;
+    font-weight: bold;
+  }
+
+  #cta-btn {
+    margin-top: 6px;
+    background: white;
+    color: #006B3F;
+    border: none;
+    border-radius: 50px;
+    padding: 13px 32px;
+    font-size: 14px;
+    font-weight: 900;
+    cursor: pointer;
+    letter-spacing: 0.5px;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.15);
+    transition: transform 0.1s;
+  }
+
+  #cta-btn:hover { transform: scale(1.04); }
+
+  #restart-btn {
+    background: transparent;
+    border: 1.5px solid rgba(255,255,255,0.5);
+    color: rgba(255,255,255,0.8);
+    border-radius: 50px;
+    padding: 9px 24px;
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  #restart-btn:hover {
+    background: rgba(255,255,255,0.1);
+    color: white;
+  }
+
+  /* Animasyon: parça uçuşu */
+  @keyframes flyLeft {
+    to { transform: translateY(-50%) translateX(-40px); opacity: 0; }
+  }
+  @keyframes flyRight {
+    to { transform: translateY(-50%) translateX(40px); opacity: 0; }
+  }
+
+  .hint-text {
+    font-size: 11px;
+    color: rgba(255,255,255,0.6);
+    margin-top: 6px;
+    text-align: center;
+    animation: pulse 1.8s infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 0.5; }
+    50% { opacity: 1; }
+  }
+</style>
+</head>
+<body>
+
+<div id="logo">GARANTİ BBVA</div>
+
+<!-- OYUN EKRANI -->
+<div id="game-screen">
+  <div id="title">HARCAMAYI EŞİT BÖLÜŞTÜR!</div>
+
+  <div id="lives-container">
+    <div class="life-dot" id="life-0"></div>
+    <div class="life-dot" id="life-1"></div>
+    <div class="life-dot" id="life-2"></div>
+  </div>
+
+  <div id="game-area">
+    <!-- Kağıt -->
+    <div id="paper">
+      <div id="paper-label">TATİL HARCAMALARI</div>
+    </div>
+
+    <!-- Ok -->
+    <div id="arrow-container">
+      <div id="arrow-line-full"></div>
+    </div>
+
+    <!-- Kesme flash -->
+    <div id="cut-flash"></div>
+  </div>
+
+  <div id="score-bar">
+    <span>En iyi: </span><span id="best-label">–</span>
+  </div>
+
+  <div class="hint-text">Oka dokunarak kes!</div>
+</div>
+
+<!-- SONUÇ EKRANI -->
+<div id="result-screen">
+  <div id="result-title"></div>
+  <div id="result-score"></div>
+  <div id="result-detail"></div>
+  <div id="result-pieces"></div>
+  <button id="cta-btn">Hemen Keşfet! →</button>
+  <button id="restart-btn">Tekrar Oyna</button>
+</div>
+
+<script>
+  // ---------- STATE ----------
+  const PAPER_WIDTH = 260;  // px, kağıt genişliği
+  const PAPER_LEFT = 30;    // game-area içindeki kağıt x başlangıcı (= (320-260)/2)
+  const MAX_LIVES = 3;
+  const ARROW_SPEED_INIT = 1.8; // px/frame
+  const SPEED_STEP = 0.35;
+
+  let arrowX = 0;         // kağıt üzerindeki pozisyon (0 - PAPER_WIDTH)
+  let direction = 1;
+  let lives = MAX_LIVES;
+  let pieces = [];        // [{start, end}]
+  let animId = null;
+  let gameOver = false;
+  let bestScore = null;
+  let speed = ARROW_SPEED_INIT;
+  let currentSpeed = ARROW_SPEED_INIT;
+
+  const gameScreen = document.getElementById('game-screen');
+  const resultScreen = document.getElementById('result-screen');
+  const arrowContainer = document.getElementById('arrow-container');
+  const gameArea = document.getElementById('game-area');
+  const cutFlash = document.getElementById('cut-flash');
+  const bestLabel = document.getElementById('best-label');
+
+  // ---------- INIT ----------
+  function init() {
+    lives = MAX_LIVES;
+    pieces = [];
+    gameOver = false;
+    currentSpeed = ARROW_SPEED_INIT;
+    arrowX = 0;
+    direction = 1;
+
+    // Reset lives
+    for (let i = 0; i < MAX_LIVES; i++) {
+      document.getElementById('life-' + i).classList.remove('used');
+    }
+
+    // Reset paper
+    document.getElementById('paper').style.display = 'block';
+    document.getElementById('paper').style.left = '';
+    document.getElementById('paper').style.width = PAPER_WIDTH + 'px';
+    document.getElementById('arrow-container').style.display = 'flex';
+
+    // Remove old pieces
+    document.querySelectorAll('.paper-piece').forEach(el => el.remove());
+
+    gameScreen.style.display = 'flex';
+    gameScreen.style.flexDirection = 'column';
+    gameScreen.style.alignItems = 'center';
+    resultScreen.style.display = 'none';
+
+    if (animId) cancelAnimationFrame(animId);
+    loop();
+  }
+
+  // ---------- LOOP ----------
+  function loop() {
+    arrowX += direction * currentSpeed;
+
+    if (arrowX >= PAPER_WIDTH) { arrowX = PAPER_WIDTH; direction = -1; }
+    if (arrowX <= 0)          { arrowX = 0;            direction = 1;  }
+
+    // Ok pozisyonu: game-area içinde kağıdın solundan itibaren
+    const absX = PAPER_LEFT + arrowX;
+    arrowContainer.style.left = absX + 'px';
+    arrowContainer.style.transform = 'translateY(-50%)';
+    arrowContainer.style.position = 'absolute';
+    arrowContainer.style.top = '50%';
+
+    animId = requestAnimationFrame(loop);
+  }
+
+  // ---------- KES ----------
+  function cut() {
+    if (gameOver) return;
+
+    // Hangi parça üzerinde kesiyoruz?
+    const cutPos = arrowX; // kağıt-lokal koordinat
+
+    // Aktif (kesilmemiş) parçanın sınırlarını bul
+    // pieces dizisi her kesilmiş noktayı tutar, kağıt = [0, PAPER_WIDTH]
+    const cutPoints = [0, ...pieces.map(p => p), PAPER_WIDTH].sort((a,b)=>a-b);
+
+    // hangi aralıkta?
+    let inSegStart = null, inSegEnd = null;
+    for (let i = 0; i < cutPoints.length - 1; i++) {
+      if (cutPos >= cutPoints[i] && cutPos <= cutPoints[i+1]) {
+        inSegStart = cutPoints[i];
+        inSegEnd   = cutPoints[i+1];
+        break;
+      }
+    }
+    if (inSegStart === null) return;
+
+    // Flash
+    cutFlash.style.left = (PAPER_LEFT + cutPos - 1.5) + 'px';
+    cutFlash.style.opacity = 1;
+    setTimeout(() => { cutFlash.style.opacity = 0; }, 200);
+
+    // Kaydet
+    pieces.push(cutPos);
+
+    // Hak azalt
+    lives--;
+    document.getElementById('life-' + lives).classList.add('used');
+
+    // Hız artır
+    currentSpeed += SPEED_STEP;
+
+    // Görsel: parçaları yeniden çiz
+    redrawPieces();
+
+    if (lives === 0) {
+      endGame();
+    }
+  }
+
+  // ---------- PARÇA ÇİZ ----------
+  function redrawPieces() {
+    document.querySelectorAll('.paper-piece').forEach(el => el.remove());
+    document.getElementById('paper').style.display = 'none';
+    arrowContainer.style.display = 'none';
+
+    const cutPoints = [0, ...pieces].sort((a,b)=>a-b);
+    cutPoints.push(PAPER_WIDTH);
+
+    const GAP = 6;
+    const segments = [];
+    for (let i = 0; i < cutPoints.length - 1; i++) {
+      segments.push({ start: cutPoints[i], end: cutPoints[i+1] });
+    }
+
+    // Toplam genişlik = PAPER_WIDTH, kağıt game-area'nın ortasında
+    const paperLeft = PAPER_LEFT; // 30
+
+    segments.forEach((seg, idx) => {
+      const segWidth = seg.end - seg.start;
+      const el = document.createElement('div');
+      el.className = 'paper-piece';
+      el.style.left = (paperLeft + seg.start + GAP/2) + 'px';
+      el.style.width = Math.max(segWidth - GAP, 4) + 'px';
+
+      const pct = Math.round((segWidth / PAPER_WIDTH) * 100);
+      const label = document.createElement('div');
+      label.className = 'piece-label';
+      label.textContent = pct + '%';
+      el.appendChild(label);
+
+      gameArea.appendChild(el);
+    });
+
+    // Eğer hâlâ hak varsa ok'u tekrar göster
+    if (lives > 0) {
+      arrowContainer.style.display = 'flex';
+    }
+  }
+
+  // ---------- OYUN BİTİŞİ ----------
+  function endGame() {
+    gameOver = true;
+    cancelAnimationFrame(animId);
+
+    const cutPoints = [0, ...pieces].sort((a,b)=>a-b);
+    cutPoints.push(PAPER_WIDTH);
+
+    const segLengths = [];
+    for (let i = 0; i < cutPoints.length - 1; i++) {
+      segLengths.push(Math.round((cutPoints[i+1] - cutPoints[i]) / PAPER_WIDTH * 100));
+    }
+
+    // Eşitlik skoru: 100 - max sapma
+    const ideal = 100 / segLengths.length;
+    const maxDiff = Math.max(...segLengths.map(l => Math.abs(l - ideal)));
+    const score = Math.max(0, Math.round(100 - maxDiff));
+
+    if (bestScore === null || score > bestScore) {
+      bestScore = score;
+      bestLabel.textContent = bestScore;
+    }
+
+    // Sonuç ekranı
+    setTimeout(() => {
+      gameScreen.style.display = 'none';
+      resultScreen.style.display = 'flex';
+
+      const resultTitle = document.getElementById('result-title');
+      const resultScoreEl = document.getElementById('result-score');
+      const resultDetail = document.getElementById('result-detail');
+      const resultPieces = document.getElementById('result-pieces');
+
+      if (score >= 90) {
+        resultTitle.textContent = '🎯 Mükemmel Bölüşüm!';
+      } else if (score >= 70) {
+        resultTitle.textContent = '👏 İyi Deneme!';
+      } else {
+        resultTitle.textContent = '💪 Tekrar Dene!';
+      }
+
+      resultScoreEl.textContent = score + ' / 100';
+
+      resultDetail.textContent = 'Garanti BBVA Harcama Bölüştür ile harcamaları kolayca bölüştür!';
+
+      resultPieces.innerHTML = '';
+      segLengths.forEach((l, i) => {
+        const badge = document.createElement('div');
+        badge.className = 'piece-badge';
+        badge.textContent = 'Parça ' + (i+1) + ': %' + l;
+        resultPieces.appendChild(badge);
+      });
+    }, 500);
+  }
+
+  // ---------- EVENT ----------
+  gameArea.addEventListener('click', cut);
+  gameArea.addEventListener('touchstart', (e) => { e.preventDefault(); cut(); }, { passive: false });
+
+  document.getElementById('restart-btn').addEventListener('click', init);
+  document.getElementById('cta-btn').addEventListener('click', () => {
+    alert('Garanti BBVA Harcama Bölüştür özelliğine yönlendiriliyorsunuz!');
+  });
+
+  // ---------- START ----------
+  init();
+</script>
+</body>
+</html>
